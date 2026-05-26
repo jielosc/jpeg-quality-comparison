@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JPEG 压缩质量对比工具</title>
+    <!-- Google Fonts Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(255, 255, 255, 0.03);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --accent-primary: #6366f1;
+            --accent-secondary: #06b6d4;
+            --accent-grad: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(6, 182, 212, 0.15) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 2rem;
+            overflow-x: hidden;
+        }
+
+        header {
+            max-width: 1400px;
+            margin: 0 auto 2.5rem auto;
+            text-align: center;
+            position: relative;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: -0.05em;
+            background: var(--accent-grad);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            font-weight: 400;
+        }
+
+        /* 顶部控制栏 */
+        .controls-bar {
+            max-width: 1400px;
+            margin: 0 auto 2rem auto;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 1.25rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            flex-wrap: wrap;
+            gap: 1.5rem;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .control-label {
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .slider-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 180px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent-secondary);
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+            transition: transform 0.1s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .badge-zoom {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 0.25rem 0.5rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-family: monospace;
+            color: var(--accent-secondary);
+        }
+
+        .quick-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--card-border);
+            color: var(--text-main);
+            padding: 0.4rem 0.8rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .quick-btn:hover {
+            background: var(--accent-primary);
+            border-color: var(--accent-primary);
+            transform: translateY(-1px);
+        }
+
+        /* 横向排成一排的图片列表 */
+        .comparison-row {
+            display: flex;
+            flex-direction: row;
+            gap: 1.5rem;
+            overflow-x: auto;
+            padding: 1rem 0.5rem 2rem 0.5rem;
+            margin-bottom: 3rem;
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent-primary) rgba(255, 255, 255, 0.05);
+        }
+
+        .comparison-row::-webkit-scrollbar {
+            height: 8px;
+        }
+
+        .comparison-row::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 4px;
+        }
+
+        .comparison-row::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.4);
+            border-radius: 4px;
+        }
+
+        .comparison-row::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-primary);
+        }
+
+        .image-card {
+            flex: 0 0 450px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            backdrop-filter: blur(8px);
+            transition: transform 0.3s, border-color 0.3s;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+        }
+
+        .image-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(6, 182, 212, 0.4);
+        }
+
+        .image-container {
+            width: 100%;
+            height: 350px;
+            overflow: hidden;
+            position: relative;
+            background-color: #121620;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: zoom-in;
+        }
+
+        .image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.1s ease-out;
+            transform-origin: center center;
+        }
+
+        .image-info {
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            border-top: 1px solid var(--card-border);
+        }
+
+        .info-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .quality-badge {
+            font-size: 1.2rem;
+            font-weight: 700;
+            background: var(--accent-grad);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .size-badge {
+            background: rgba(6, 182, 212, 0.1);
+            color: var(--accent-secondary);
+            border: 1px solid rgba(6, 182, 212, 0.2);
+            padding: 0.25rem 0.6rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .meta-list {
+            list-style: none;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .meta-item {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .meta-val {
+            color: var(--text-main);
+            font-family: monospace;
+        }
+
+        /* 交互式滑动对比区域 */
+        .interactive-section {
+            max-width: 1400px;
+            margin: 0 auto 4rem auto;
+        }
+
+        .section-title {
+            font-size: 1.75rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .section-title::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 1.75rem;
+            background: var(--accent-grad);
+            border-radius: 2px;
+        }
+
+        .split-comparator {
+            position: relative;
+            width: 100%;
+            height: 600px;
+            border-radius: 24px;
+            overflow: hidden;
+            border: 1px solid var(--card-border);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+            user-select: none;
+        }
+
+        .split-image {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .split-image img {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+        }
+
+        /* 左侧/背景图（默认是低质量） */
+        .split-left {
+            width: 100%;
+            z-index: 1;
+        }
+
+        /* 右侧/前景图（默认是高质量，通过clip-path实现滑动） */
+        .split-right {
+            width: 100%;
+            z-index: 2;
+            clip-path: polygon(50% 0, 100% 0, 100% 100%, 50% 100%);
+        }
+
+        .split-right img {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 拖动分割条 */
+        .split-handle {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 4px;
+            height: 100%;
+            background: var(--text-main);
+            box-shadow: 0 0 10px rgba(0,0,0,0.5), 0 0 2px rgba(255,255,255,0.8);
+            z-index: 10;
+            cursor: ew-resize;
+            transform: translateX(-50%);
+        }
+
+        .split-handle-button {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 48px;
+            height: 48px;
+            background: var(--bg-color);
+            border: 3px solid var(--text-main);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        .split-handle-button::before,
+        .split-handle-button::after {
+            content: '';
+            width: 0;
+            height: 0;
+            border-style: solid;
+        }
+
+        .split-handle-button::before {
+            border-width: 6px 8px 6px 0;
+            border-color: transparent var(--text-main) transparent transparent;
+            margin-right: 4px;
+        }
+
+        .split-handle-button::after {
+            border-width: 6px 0 6px 8px;
+            border-color: transparent transparent transparent var(--text-main);
+            margin-left: 4px;
+        }
+
+        .comparator-controls {
+            display: flex;
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .select-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            padding: 0.5rem 1rem;
+            border-radius: 12px;
+        }
+
+        select {
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+        }
+
+        select option {
+            background: var(--bg-color);
+            color: var(--text-main);
+        }
+
+        /* 标签指示器 */
+        .split-label {
+            position: absolute;
+            top: 20px;
+            padding: 0.5rem 1rem;
+            background: rgba(11, 15, 25, 0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            z-index: 5;
+            border: 1px solid var(--card-border);
+        }
+
+        .label-left {
+            left: 20px;
+        }
+
+        .label-right {
+            right: 20px;
+        }
+
+        /* 提示卡片 */
+        .tip-card {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(6, 182, 212, 0.1));
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            border-radius: 16px;
+            padding: 1.25rem;
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        .tip-card strong {
+            color: var(--accent-secondary);
+        }
+
+        /* 全屏灯箱 (Lightbox) */
+        .lightbox {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(11, 15, 25, 0.95);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(15px);
+        }
+
+        .lightbox.active {
+            display: flex;
+        }
+
+        .lightbox-content {
+            position: relative;
+            max-width: 90%;
+            max-height: 90%;
+        }
+
+        .lightbox-img {
+            max-width: 100%;
+            max-height: 90vh;
+            border-radius: 12px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--card-border);
+        }
+
+        .lightbox-close {
+            position: absolute;
+            top: -40px;
+            right: 0;
+            color: var(--text-main);
+            font-size: 2rem;
+            cursor: pointer;
+            background: none;
+            border: none;
+        }
+
+        .lightbox-caption {
+            color: var(--text-muted);
+            text-align: center;
+            margin-top: 10px;
+            font-size: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>JPEG 质量对比中心</h1>
+        <p class="subtitle">对比分析不同 JPEG Quality 参数下，图片的画质表现与文件体积的关系</p>
+    </header>
+
+    <!-- 顶部控制面板 -->
+    <section class="controls-bar">
+        <div class="control-group">
+            <span class="control-label">全局缩放 (细节对比)</span>
+            <div class="slider-wrapper">
+                <input type="range" id="zoomRange" min="100" max="600" value="100" step="10">
+                <span class="badge-zoom" id="zoomVal">100%</span>
+            </div>
+            <button class="quick-btn" onclick="resetZoom()">重置</button>
+            <button class="quick-btn" onclick="setZoom(300)">300% 细节</button>
+        </div>
+        <div class="control-group">
+            <span class="control-label">提示: </span>
+            <span style="font-size: 0.9rem; color: var(--text-muted);">
+                在下方图片中，可使用<strong>鼠标拖动/滚轮</strong>在卡片内查看局部细节，点击图片可查看原图。
+            </span>
+        </div>
+    </section>
+
+    <!-- 横向滑动的图片列表 -->
+    <section class="comparison-row" id="comparisonRow">
+        
+        <!-- Quality 10 -->
+        <div class="image-card">
+            <div class="image-container">
+                <img src="pexels-triemli-28777400_quality_10.jpg" alt="Quality 10" class="zoomable-img">
+            </div>
+            <div class="image-info">
+                <div class="info-header">
+                    <span class="quality-badge">Quality 10</span>
+                    <span class="size-badge">712 KB</span>
+                </div>
+                <ul class="meta-list">
+                    <li class="meta-item"><span>压缩率 (相较于Q100):</span> <span class="meta-val">9.0%</span></li>
+                    <li class="meta-item"><span>图像噪点/伪影:</span> <span class="meta-val" style="color: #ef4444;">极明显 (方块效应)</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Quality 30 -->
+        <div class="image-card">
+            <div class="image-container">
+                <img src="pexels-triemli-28777400_quality_30.jpg" alt="Quality 30" class="zoomable-img">
+            </div>
+            <div class="image-info">
+                <div class="info-header">
+                    <span class="quality-badge">Quality 30</span>
+                    <span class="size-badge">1.17 MB</span>
+                </div>
+                <ul class="meta-list">
+                    <li class="meta-item"><span>压缩率 (相较于Q100):</span> <span class="meta-val">15.1%</span></li>
+                    <li class="meta-item"><span>图像噪点/伪影:</span> <span class="meta-val" style="color: #f59e0b;">明显 (高频纹理模糊)</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Quality 50 -->
+        <div class="image-card">
+            <div class="image-container">
+                <img src="pexels-triemli-28777400_quality_50.jpg" alt="Quality 50" class="zoomable-img">
+            </div>
+            <div class="image-info">
+                <div class="info-header">
+                    <span class="quality-badge">Quality 50</span>
+                    <span class="size-badge">1.65 MB</span>
+                </div>
+                <ul class="meta-list">
+                    <li class="meta-item"><span>压缩率 (相较于Q100):</span> <span class="meta-val">21.4%</span></li>
+                    <li class="meta-item"><span>图像噪点/伪影:</span> <span class="meta-val" style="color: #eab308;">轻微 (边缘细节流失)</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Quality 70 -->
+        <div class="image-card">
+            <div class="image-container">
+                <img src="pexels-triemli-28777400_quality_70.jpg" alt="Quality 70" class="zoomable-img">
+            </div>
+            <div class="image-info">
+                <div class="info-header">
+                    <span class="quality-badge">Quality 70</span>
+                    <span class="size-badge">2.01 MB</span>
+                </div>
+                <ul class="meta-list">
+                    <li class="meta-item"><span>压缩率 (相较于Q100):</span> <span class="meta-val">26.0%</span></li>
+                    <li class="meta-item"><span>图像噪点/伪影:</span> <span class="meta-val" style="color: #10b981;">极少 (通常推荐的画质)</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Quality 90 -->
+        <div class="image-card">
+            <div class="image-container">
+                <img src="pexels-triemli-28777400_quality_90.jpg" alt="Quality 90" class="zoomable-img">
+            </div>
+            <div class="image-info">
+                <div class="info-header">
+                    <span class="quality-badge">Quality 90</span>
+                    <span class="size-badge">2.73 MB</span>
+                </div>
+                <ul class="meta-list">
+                    <li class="meta-item"><span>压缩率 (相较于Q100):</span> <span class="meta-val">35.4%</span></li>
+                    <li class="meta-item"><span>图像噪点/伪影:</span> <span class="meta-val" style="color: #10b981;">无明显视觉差异</span></li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Quality 100 -->
+        <div class="image-card">
+            <div class="image-container">
+                <img src="pexels-triemli-28777400_quality_100.jpg" alt="Quality 100" class="zoomable-img">
+            </div>
+            <div class="image-info">
+                <div class="info-header">
+                    <span class="quality-badge">Quality 100</span>
+                    <span class="size-badge">7.73 MB</span>
+                </div>
+                <ul class="meta-list">
+                    <li class="meta-item"><span>压缩率 (相较于Q100):</span> <span class="meta-val">100.0% (无损映射)</span></li>
+                    <li class="meta-item"><span>图像噪点/伪影:</span> <span class="meta-val" style="color: #10b981;">最高品质</span></li>
+                </ul>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- 交互式双图滑动对比 -->
+    <section class="interactive-section">
+        <h2 class="section-title">分屏滑动对比 (实时滑块)</h2>
+        
+        <div class="split-comparator" id="comparator">
+            <!-- 左侧图像 -->
+            <div class="split-image split-left">
+                <img src="pexels-triemli-28777400_quality_10.jpg" id="leftImage" alt="Left Quality">
+            </div>
+            
+            <!-- 右侧图像 -->
+            <div class="split-image split-right" id="rightContainer">
+                <img src="pexels-triemli-28777400_quality_100.jpg" id="rightImage" alt="Right Quality">
+            </div>
+            
+            <!-- 滑动轴和圆圈按钮 -->
+            <div class="split-handle" id="splitHandle">
+                <div class="split-handle-button"></div>
+            </div>
+
+            <!-- 品质标签 -->
+            <div class="split-label label-left" id="leftLabel">左侧: Quality 10</div>
+            <div class="split-label label-right" id="rightLabel">右侧: Quality 100</div>
+        </div>
+
+        <div class="comparator-controls">
+            <div class="select-wrapper">
+                <span class="control-label" style="margin-right:0.5rem;">左侧图片:</span>
+                <select id="leftSelect" onchange="updateComparator()">
+                    <option value="10" selected>Quality 10</option>
+                    <option value="30">Quality 30</option>
+                    <option value="50">Quality 50</option>
+                    <option value="70">Quality 70</option>
+                    <option value="90">Quality 90</option>
+                    <option value="100">Quality 100</option>
+                </select>
+            </div>
+            
+            <div class="select-wrapper">
+                <span class="control-label" style="margin-right:0.5rem;">右侧图片:</span>
+                <select id="rightSelect" onchange="updateComparator()">
+                    <option value="10">Quality 10</option>
+                    <option value="30">Quality 30</option>
+                    <option value="50">Quality 50</option>
+                    <option value="70">Quality 70</option>
+                    <option value="90">Quality 90</option>
+                    <option value="100" selected>Quality 100</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="tip-card">
+            💡 <strong>如何观察 JPEG 压缩伪影？</strong><br>
+            1. <strong>方块效应 (Blocking)</strong>: 在 Quality 10 这种极低质量下，你会看到图像被细分为 8x8 的像素块，色彩过度变得生硬呈块状。<br>
+            2. <strong>蚊噪 (Ringing Artifacts)</strong>: 注意高对比度的边缘（如建筑物边缘、天际线等），低画质下在这些边缘周围会出现一圈微小的噪点。<br>
+            3. <strong>细节丢失 (Detail Loss)</strong>: 原图中树木、岩石纹理等精细部分，在 Quality 50 以下会被当做“高频噪音”过滤掉，导致画面看起来过于平滑。
+        </div>
+    </section>
+
+    <!-- 灯箱 -->
+    <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+        <div class="lightbox-content" onclick="event.stopPropagation()">
+            <button class="lightbox-close" onclick="closeLightbox()">&times;</button>
+            <img src="" alt="Zoomed" class="lightbox-img" id="lightboxImg">
+            <div class="lightbox-caption" id="lightboxCaption"></div>
+        </div>
+    </div>
+
+    <script>
+        const zoomRange = document.getElementById('zoomRange');
+        const zoomVal = document.getElementById('zoomVal');
+        const zoomableImages = document.querySelectorAll('.zoomable-img');
+        const imageContainers = document.querySelectorAll('.image-container');
+
+        // --- 1. 全局缩放功能 ---
+        zoomRange.addEventListener('input', (e) => {
+            const zoom = e.target.value;
+            zoomVal.textContent = `${zoom}%`;
+            zoomableImages.forEach(img => {
+                img.style.transform = `scale(${zoom / 100})`;
+            });
+        });
+
+        function resetZoom() {
+            zoomRange.value = 100;
+            zoomVal.textContent = '100%';
+            zoomableImages.forEach(img => {
+                img.style.transform = 'scale(1)';
+                img.style.left = '0px';
+                img.style.top = '0px';
+            });
+        }
+
+        function setZoom(val) {
+            zoomRange.value = val;
+            zoomVal.textContent = `${val}%`;
+            zoomableImages.forEach(img => {
+                img.style.transform = `scale(${val / 100})`;
+            });
+        }
+
+        // --- 2. 图像拖拽及平移功能 (当放大时允许在卡片内拖动以对比细节) ---
+        imageContainers.forEach(container => {
+            const img = container.querySelector('img');
+            let isDragging = false;
+            let startX, startY;
+            let currentX = 0, currentY = 0;
+
+            container.addEventListener('mousedown', (e) => {
+                // 如果是 100% 缩放，则不拖拽，仅用于触发 Click Lightbox
+                if (zoomRange.value == 100) return;
+                
+                isDragging = true;
+                container.style.cursor = 'grabbing';
+                startX = e.clientX - currentX;
+                startY = e.clientY - currentY;
+                e.preventDefault();
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    container.style.cursor = 'zoom-in';
+                }
+            });
+
+            container.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                currentX = e.clientX - startX;
+                currentY = e.clientY - startY;
+                
+                // 限制拖动范围在容器内（基于放大程度）
+                const zoomFactor = zoomRange.value / 100;
+                const limitX = (container.clientWidth * (zoomFactor - 1)) / 2;
+                const limitY = (container.clientHeight * (zoomFactor - 1)) / 2;
+                
+                currentX = Math.max(-limitX, Math.min(limitX, currentX));
+                currentY = Math.max(-limitY, Math.min(limitY, currentY));
+                
+                img.style.transform = `scale(${zoomFactor}) translate(${currentX / zoomFactor}px, ${currentY / zoomFactor}px)`;
+            });
+
+            // 监听双击重置单张图
+            container.addEventListener('dblclick', () => {
+                currentX = 0;
+                currentY = 0;
+                const zoomFactor = zoomRange.value / 100;
+                img.style.transform = `scale(${zoomFactor})`;
+            });
+
+            // 鼠标滚轮在容器上可以直接调整全局缩放
+            container.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                let val = parseInt(zoomRange.value);
+                if (e.deltaY < 0) {
+                    val = Math.min(600, val + 20);
+                } else {
+                    val = Math.max(100, val - 20);
+                }
+                zoomRange.value = val;
+                zoomVal.textContent = `${val}%`;
+                
+                // 同步更新所有图像
+                zoomableImages.forEach(zImg => {
+                    const factor = val / 100;
+                    zImg.style.transform = `scale(${factor})`;
+                });
+            });
+
+            // 单击打开 Lightbox (仅在 100% 缩放或没有明显拖动时)
+            let clickTimeout;
+            container.addEventListener('click', (e) => {
+                if (zoomRange.value > 100 && Math.abs(currentX) > 5) return; // 正在拖拽
+                
+                const title = container.closest('.image-card').querySelector('.quality-badge').textContent;
+                const size = container.closest('.image-card').querySelector('.size-badge').textContent;
+                openLightbox(img.src, `${title} (${size})`);
+            });
+        });
+
+        // --- 3. 交互式双图滑动对比逻辑 ---
+        const comparator = document.getElementById('comparator');
+        const rightContainer = document.getElementById('rightContainer');
+        const splitHandle = document.getElementById('splitHandle');
+        let isSliding = false;
+
+        function setDividerPosition(x) {
+            const rect = comparator.getBoundingClientRect();
+            let position = ((x - rect.left) / rect.width) * 100;
+            
+            // 限制在 0% - 100% 之间
+            position = Math.max(0, Math.min(100, position));
+            
+            rightContainer.style.clipPath = `polygon(${position}% 0, 100% 0, 100% 100%, ${position}% 100%)`;
+            splitHandle.style.left = `${position}%`;
+        }
+
+        // 鼠标与触摸事件
+        comparator.addEventListener('mousedown', (e) => {
+            isSliding = true;
+            setDividerPosition(e.clientX);
+        });
+
+        window.addEventListener('mouseup', () => {
+            isSliding = false;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isSliding) return;
+            setDividerPosition(e.clientX);
+        });
+
+        // 移动端触摸支持
+        comparator.addEventListener('touchstart', (e) => {
+            isSliding = true;
+            setDividerPosition(e.touches[0].clientX);
+        });
+
+        window.addEventListener('touchend', () => {
+            isSliding = false;
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            if (!isSliding) return;
+            setDividerPosition(e.touches[0].clientX);
+        });
+
+        // 下拉菜单更新图片
+        function updateComparator() {
+            const leftVal = document.getElementById('leftSelect').value;
+            const rightVal = document.getElementById('rightSelect').value;
+            
+            const leftImg = document.getElementById('leftImage');
+            const rightImg = document.getElementById('rightImage');
+            
+            leftImg.src = `pexels-triemli-28777400_quality_${leftVal}.jpg`;
+            rightImg.src = `pexels-triemli-28777400_quality_${rightVal}.jpg`;
+            
+            document.getElementById('leftLabel').textContent = `左侧: Quality ${leftVal}`;
+            document.getElementById('rightLabel').textContent = `右侧: Quality ${rightVal}`;
+        }
+
+        // --- 4. 灯箱控制 ---
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImg = document.getElementById('lightboxImg');
+        const lightboxCaption = document.getElementById('lightboxCaption');
+
+        function openLightbox(src, caption) {
+            lightboxImg.src = src;
+            lightboxCaption.textContent = caption;
+            lightbox.classList.add('active');
+        }
+
+        function closeLightbox() {
+            lightbox.classList.remove('active');
+        }
+    </script>
+</body>
+</html>
